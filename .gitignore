@@ -22,3 +22,7 @@ private_files/
 !.container-dev/wisski-vscode/**
 
 ignore/
+
+# Scratch work for upstream patches (drupal_packages), not part of this stack.
+field_group-fix/
+field_group-*.tar.gz
