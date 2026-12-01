@@ -207,7 +207,13 @@ COPY --from=builder /fcgi-bin/iipsrv.fcgi /fcgi-bin/iipsrv.fcgi
 
 # Bake the Drupal codebase from the drupal_packages composer manifest.
 # Extra site packages are re-applied at boot from composer.local.json.
+# Local patches in the manifest's extra.patches (cweagans/composer-patches)
+# are fetched from next to the manifest into /opt/drupal/patches/…, where they
+# stay for later Composer runs. COMPOSER_EXIT_ON_PATCH_FAILURE fails the build
+# when a patch no longer applies instead of shipping an unpatched module.
+COPY config/drupal/lib/list-composer-patch-files.php /tmp/list-composer-patch-files.php
 RUN set -eux; \
+    export COMPOSER_EXIT_ON_PATCH_FAILURE=1; \
     if [ "$MODE" = "development" ]; then \
     umask 002; \
     install -d -g www-data -m 2775 /opt/drupal; \
@@ -218,13 +224,22 @@ RUN set -eux; \
     packagesRepoBaseUrl="https://raw.githubusercontent.com/soda-collections-objects-data-literacy/drupal_packages/main/wisski_base"; \
     if [ "$MODE" = "development" ]; then \
     manifestBaseUrl="${packagesRepoBaseUrl}/development/${WISSKI_PACKAGES_LINE}"; \
+    else \
+    manifestBaseUrl="${packagesRepoBaseUrl}/production/${WISSKI_PACKAGES_VERSION}"; \
+    curl -fsSL "${manifestBaseUrl}/composer.lock" -o composer.lock; \
+    fi; \
     curl -fsSL "${manifestBaseUrl}/composer.json" -o composer.json; \
+    php /tmp/list-composer-patch-files.php composer.json > /tmp/composer-patch-files.txt; \
+    while IFS= read -r patchFile || [ -n "$patchFile" ]; do \
+    [ -n "$patchFile" ] || continue; \
+    install -d "$(dirname "$patchFile")"; \
+    curl -fsSL "${manifestBaseUrl}/${patchFile}" -o "$patchFile"; \
+    done < /tmp/composer-patch-files.txt; \
+    rm -f /tmp/list-composer-patch-files.php /tmp/composer-patch-files.txt; \
+    if [ "$MODE" = "development" ]; then \
     composer update --no-dev --no-interaction --no-progress --optimize-autoloader; \
     packagesVersion="${WISSKI_PACKAGES_LINE}-$(md5sum vendor/composer/installed.json | cut -d' ' -f1)"; \
     else \
-    manifestBaseUrl="${packagesRepoBaseUrl}/production/${WISSKI_PACKAGES_VERSION}"; \
-    curl -fsSL "${manifestBaseUrl}/composer.json" -o composer.json; \
-    curl -fsSL "${manifestBaseUrl}/composer.lock" -o composer.lock; \
     composer install --no-dev --no-interaction --no-progress --optimize-autoloader; \
     packagesVersion="${WISSKI_PACKAGES_VERSION}"; \
     fi; \
@@ -260,6 +275,7 @@ RUN set -eux; \
     exit 0; \
     fi; \
     umask 002; \
+    export COMPOSER_EXIT_ON_PATCH_FAILURE=1; \
     cd /opt/drupal; \
     php /tmp/list-wisski-require-dev.php web/modules/contrib/wisski/composer.json composer.json > /tmp/wisski-require-dev.txt; \
     coreVersion="$(composer show drupal/core --format=json | php -r 'echo json_decode(stream_get_contents(STDIN), true)["versions"][0] ?? "";')"; \
