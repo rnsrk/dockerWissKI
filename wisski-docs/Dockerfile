@@ -10,15 +10,13 @@ RUN pip install --no-cache-dir --root-user-action=ignore \
       "mkdocs-awesome-nav==${MKDOCS_AWESOME_NAV_VERSION}"
 
 COPY mkdocs.yml /etc/wisski-docs/mkdocs.yml
+COPY --chmod=755 entrypoint.sh /usr/local/bin/wisski-docs-entrypoint
 
 ENV NO_MKDOCS_2_WARNING=1
 USER nobody
 EXPOSE 8000
 
-# The module's mkdocs.yml is not in the watched config, so watch it and the
-# theme overrides explicitly; serve reloads the config on every rebuild.
-CMD ["mkdocs", "serve", \
-     "--config-file", "/etc/wisski-docs/mkdocs.yml", \
-     "--dev-addr", "0.0.0.0:8000", \
-     "--watch", "/docs/mkdocs.yml", \
-     "--watch", "/docs/overrides"]
+# The module's mkdocs.yml is not in the watched config, so the entrypoint
+# watches it and any theme overrides explicitly; serve reloads the config on
+# every rebuild.
+ENTRYPOINT ["wisski-docs-entrypoint"]
