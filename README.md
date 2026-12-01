@@ -114,7 +114,7 @@ Like the GitLab CI composer job, the development image installs the packages Wis
 
 ### Working on the image itself
 
-The entrypoint, the Dockerfile, and `drupal/config/` are baked into the image; the development stack does not mount them from the repository. To try a change, build the image locally: append `docker-compose.local-build.yml` to `COMPOSE_FILE` and run `docker compose up -d --build drupal`, or `docker compose watch` to rebuild whenever something under `drupal/` changes. The branch image `dockerwisski-development:5.x` is rebuilt on every push.
+The entrypoint, the Dockerfile, and `drupal/config/` are baked into the image; the development stack does not mount them from the repository. To try a change, build the image locally: append `docker-compose.local-build.yml` to `COMPOSE_FILE` and run `docker compose up -d --build drupal`, or `docker compose watch` to rebuild whenever something under `drupal/` changes. The branch image `dockerwisski-development:main` is rebuilt on every push to `main`.
 
 ### IDE attach (Cursor / VS Code / Claude Code)
 
