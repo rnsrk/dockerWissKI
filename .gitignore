@@ -11,6 +11,7 @@ private_files/
 
 # Editors
 .cursor/
+.claude/
 .vscode/
 .idea/
 
