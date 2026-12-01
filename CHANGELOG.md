@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased](https://github.com/rnsrk/dockerWissKI/compare/7.0.0...HEAD)
+## [Unreleased](https://github.com/rnsrk/dockerWissKI/compare/7.1.0...HEAD)
+
+## [7.1.0](https://github.com/rnsrk/dockerWissKI/compare/7.0.0...7.1.0) - 2026-12-01
 
 ### Added
 - Development serves the WissKI module documentation at http://wisski.localhost/wisski/docs/ (`docker-compose.docs.yml`, in the development preset). The new `wisski-docs` service runs `mkdocs serve` with Material and awesome-nav on the WissKI clone in volume `wisski-module`, so edits under `docs/` show up right away and reload the browser. Add `docker-compose.docs.yml` to `COMPOSE_FILE` in `.env` before `docker-compose.proxy.yml`, then `docker compose up -d --build wisski-docs caddy`.
@@ -326,7 +328,8 @@ The merge of the `tuned` branch represents a comprehensive performance optimizat
 - **Caching improvements** via Redis and Varnish
 - **Production-ready** configuration for high-traffic Drupal/WissKI installations
 
-[unreleased]: https://github.com/rnsrk/dockerWissKI/compare/7.0.0...HEAD
+[unreleased]: https://github.com/rnsrk/dockerWissKI/compare/7.1.0...HEAD
+[7.1.0]: https://github.com/rnsrk/dockerWissKI/compare/7.0.0...7.1.0
 [7.0.0]: https://github.com/rnsrk/dockerWissKI/compare/6.1.0...7.0.0
 [6.1.0]: https://github.com/rnsrk/dockerWissKI/compare/6.0.1...6.1.0
 [6.0.1]: https://github.com/rnsrk/dockerWissKI/compare/6.0.0...6.0.1
