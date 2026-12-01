@@ -3,6 +3,7 @@
 ## [Unreleased](https://github.com/rnsrk/dockerWissKI/compare/7.0.0...HEAD)
 
 ### Added
+- Development serves the WissKI module documentation at http://wisski.localhost/wisski/docs/ (`docker-compose.docs.yml`, in the development preset). The new `wisski-docs` service runs `mkdocs serve` with Material and awesome-nav on the WissKI clone in volume `wisski-module`, so edits under `docs/` show up right away and reload the browser. Add `docker-compose.docs.yml` to `COMPOSE_FILE` in `.env` before `docker-compose.proxy.yml`, then `docker compose up -d --build wisski-docs caddy`.
 - Development keeps a read-only WissKI clone on the `scs_base` branch at `/opt/drupal/repos/wisski` (volume `wisski-scs-base`), so `8.x-4.x` work can always be compared with `scs_base`. The entrypoint clones it over HTTPS when the volume is empty; a failed clone does not stop the container. Needs the new entrypoint: pull or rebuild the image and recreate (`docker compose up -d`).
 - The development image installs `gettext`, so `msgfmt -c` can check WissKI `.po` translation files. Pull or rebuild the image.
 - The development image installs the GitHub CLI (`gh`) from GitHub's apt repository. Pull or rebuild the image.

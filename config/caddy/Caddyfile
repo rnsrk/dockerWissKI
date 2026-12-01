@@ -22,8 +22,13 @@
 	@site host {$SITE_HOST:wisski.localhost} localhost 127.0.0.1
 	handle @site {
 		import large_uploads
-		reverse_proxy {$SITE_UPSTREAM:drupal:80} {
-			import slow_upstream
+		# Overlays mount path routes for the site host here
+		# (docker-compose.docs.yml: /wisski/docs). No match is fine.
+		import /etc/caddy/site.d/*.caddy
+		handle {
+			reverse_proxy {$SITE_UPSTREAM:drupal:80} {
+				import slow_upstream
+			}
 		}
 	}
 

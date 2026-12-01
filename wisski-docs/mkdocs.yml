@@ -1,0 +1,11 @@
+# Wraps the WissKI module's mkdocs.yml (mounted at /docs) without touching it.
+# mkdocs serve takes its mount path from site_url, so this serves the docs
+# under /wisski/docs/, the path Caddy routes to this container.
+INHERIT: /docs/mkdocs.yml
+
+site_url: !ENV [WISSKI_DOCS_SITE_URL, "http://wisski.localhost/wisski/docs/"]
+
+# Relative paths resolve against this file, not the inherited one.
+docs_dir: /docs/docs
+theme:
+  custom_dir: /docs/overrides

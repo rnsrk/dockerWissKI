@@ -63,7 +63,7 @@ IEF subentity forms and SALZ adapters spend most of their time in SPARQL, not Dr
 
 Development enables OPcache with timestamp checks so bind-mounted WissKI still live-reloads. It also compiles and runs PHP `assert()` (`zend.assertions = 1`, `assert.exception = 1`); production strips asserts. Xdebug stays in trigger mode; set `XDEBUG_MODE=off` in `.env` (and recreate Drupal) if you are not debugging — the extension still costs CPU while `mode=debug`.
 
-Apple Silicon: append `docker-compose.apple-silicon.yml` to `COMPOSE_FILE` in `.env`. Local Drupal image build: append `docker-compose.local-build.yml`. WissKI Data Importer UI: append `docker-compose.importer.yml` (before `docker-compose.proxy.yml`) and `git submodule update --init wisski_data_importer`. Machine-local tweaks: copy `docker-compose.override.yml.example` to `docker-compose.override.yml` (gitignored) and append that file last.
+Apple Silicon: append `docker-compose.apple-silicon.yml` to `COMPOSE_FILE` in `.env`. Local Drupal image build: append `docker-compose.local-build.yml`. WissKI Data Importer UI: append `docker-compose.importer.yml` (before `docker-compose.proxy.yml`) and `git submodule update --init wisski_data_importer`. The development preset loads `docker-compose.docs.yml`: the `wisski-docs` service runs `mkdocs serve` on the WissKI clone in volume `wisski-module` and Caddy serves it under http://wisski.localhost/wisski/docs/. Edits under the clone's `docs/` rebuild the site and reload the browser. An existing `.env` needs `docker-compose.docs.yml` in `COMPOSE_FILE` before `docker-compose.proxy.yml`. Machine-local tweaks: copy `docker-compose.override.yml.example` to `docker-compose.override.yml` (gitignored) and append that file last.
 
 ### Drupal settings from the environment
 
@@ -132,6 +132,7 @@ Caddy listens on `HTTP_PORT` (default 80) and routes by `Host`. Browsers resolve
 | pgAdmin | http://dbms.wisski.localhost (`PGADMIN_HOST`, profile `tools`) |
 | Solr (optional `solr` profile) | http://search.wisski.localhost (`SOLR_HOST`) |
 | Data importer (optional `docker-compose.importer.yml`) | http://import.wisski.localhost (`IMPORTER_HOST`) |
+| WissKI module docs (development, `docker-compose.docs.yml`) | http://wisski.localhost/wisski/docs/ |
 | Drupal login | `DRUPAL_USER` / `DRUPAL_PASSWORD` |
 
 Without `docker-compose.proxy.yml`, services keep the old host ports (`HTTP_PORT`, `PUBLIC_PORT`, `PGADMIN_PORT`, `SOLR_PORT`, production `DRUPAL_DIRECT_PORT`).
@@ -177,6 +178,7 @@ docker-compose.development.yml          # Drupal + Xdebug, PHPUnit services (Cad
 docker-compose.production.yml           # Varnish as site upstream
 docker-compose.proxy.yml                # Caddy subdomains on HTTP_PORT (in presets)
 docker-compose.importer.yml             # optional: WissKI Data Importer UI (append)
+docker-compose.docs.yml                 # development: WissKI docs at /wisski/docs (in preset)
 docker-compose.local-build.yml          # optional: build Drupal locally (append)
 docker-compose.apple-silicon.yml        # optional: amd64 via Rosetta (append)
 docker-compose.override.yml.example     # template for machine-local overlay
@@ -186,6 +188,8 @@ drupal/                                 # PHP 8.5 FPM image (Dockerfile, entrypo
 opengdb/                                # git submodule (FAU-CDI/open_gdb)
 wisski_data_importer/                   # git submodule (optional importer UI)
 config/caddy/Caddyfile                  # Caddy Host routes
+config/caddy/wisski-docs.caddy          # /wisski/docs route (docs overlay)
+wisski-docs/                            # MkDocs image for the WissKI docs
 config/postgres/                        # Postgres init (pg_trgm)
 config/varnish/default.vcl              # Varnish (production profile)
 config/pgadmin/                         # pgAdmin servers.json (filled from DB_* on start)
