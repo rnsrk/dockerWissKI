@@ -107,6 +107,8 @@ prepare_developer_user() {
   # Named IDE volumes start as root. Do not recurse into :ro binds (Machine
   # settings.json, Cursor/Claude rules/skills/agents): they are the same
   # filesystem as the volume, so find -xdev would still try chown and spam EROFS.
+  # ~/.claude/settings.json is writable (Claude Code saves the model there)
+  # and is chowned with the rest of the tree.
   local root
   for root in /home/developer/.cursor-server /home/developer/.vscode-server \
               /home/developer/.cursor /home/developer/.claude; do
@@ -116,7 +118,6 @@ prepare_developer_user() {
       -path "${root}/rules" -o \
       -path "${root}/skills" -o \
       -path "${root}/agents" -o \
-      -path "/home/developer/.claude/settings.json" -o \
       -path "${root}/data/Machine/settings.json" \
     \) -prune -o -exec chown developer:developer {} + 2>/dev/null || true
   done

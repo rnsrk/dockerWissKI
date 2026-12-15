@@ -54,11 +54,13 @@ services:
       #
       # Optional Claude Code rules / skills / agents / settings.json (convert
       # rules with roBot_rules/scripts/install.sh). Bind onto the developer
-      # home dir — do not mount into the WissKI clone:
+      # home dir — do not mount into the WissKI clone. settings.json is
+      # read-write: Claude Code saves the model there (EROFS if mounted :ro).
+      # rules/skills/agents stay read-only.
       # - ${CONTAINER_DEV_PATH:-./.container-dev}/claude/rules:/home/developer/.claude/rules:ro
       # - ${CONTAINER_DEV_PATH:-./.container-dev}/claude/skills:/home/developer/.claude/skills:ro
       # - ${CONTAINER_DEV_PATH:-./.container-dev}/claude/agents:/home/developer/.claude/agents:ro
-      # - ${CONTAINER_DEV_PATH:-./.container-dev}/claude/settings.json:/home/developer/.claude/settings.json:ro
+      # - ${CONTAINER_DEV_PATH:-./.container-dev}/claude/settings.json:/home/developer/.claude/settings.json
 
       # --- Optional: host SSH keys for git@ remotes ---
       # Development image includes openssh-client. Attach as `developer` so a
