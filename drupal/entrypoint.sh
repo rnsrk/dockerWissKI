@@ -336,6 +336,10 @@ PHP
     echo "\$settings['file_private_path'] = $(php_quote "${DRUPAL_PRIVATE_FILES_DIR}");"
     cat <<'PHP'
 
+// Explicit for Drupal 12: unset falls back to FALSE there. Keep browser
+// HTML5 validation on until sites intentionally opt out.
+$settings['enable_html5_validation'] = TRUE;
+
 // Redis cache backend. include_once, because older sites still include it
 // from settings.php as well.
 include_once '/var/configs/redis.settings.php';
@@ -608,8 +612,9 @@ DLF_VIEWER_FILE_NAME_FIELD="faa602a0be629324806aef22892cdbe5"
 
 # Permissions of the wisski_user role. One that this install does not define
 # (for example from a module that is not part of the image) is skipped.
+# Prefer Navigation over the deprecated Toolbar module.
 WISSKI_USER_PERMISSIONS=(
-  'access toolbar'
+  'access navigation'
   'access navigate'
   'access create'
   'access find'
@@ -626,11 +631,25 @@ WISSKI_USER_PERMISSIONS=(
   'wisski_adapter_sparql11_pb.query'
 )
 
+# Core Navigation replaces Toolbar. Keep Toolbar uninstalled when Navigation
+# is available so the status report stops warning about both being enabled.
+prefer_navigation_over_toolbar() {
+  step "PREFER NAVIGATION OVER TOOLBAR."
+  if ! drush pm:list --status=enabled --type=module --field=name 2>/dev/null | grep -qx navigation; then
+    drush en navigation -y >/dev/null 2>&1 || warn "navigation module could not be enabled."
+  fi
+  if drush pm:list --status=enabled --type=module --field=name 2>/dev/null | grep -qx toolbar; then
+    if drush pm:list --status=enabled --type=module --field=name 2>/dev/null | grep -qx navigation; then
+      drush pmu toolbar -y >/dev/null || warn "toolbar could not be uninstalled."
+    else
+      warn "toolbar stays enabled because navigation is not available."
+    fi
+  fi
+  ok "NAVIGATION PREFERRED OVER TOOLBAR."
+}
+
 grant_wisski_user_permissions() {
   step "GRANTING WISSKI USER PERMISSIONS."
-  if ! drush pm:list --status=enabled --type=module --filter=toolbar --format=list 2>/dev/null | grep -qx toolbar; then
-    drush en toolbar -y || warn "toolbar module not enabled; access toolbar will be skipped."
-  fi
   local perm
   for perm in "${WISSKI_USER_PERMISSIONS[@]}"; do
     drush role:perm:add wisski_user "${perm}" -y || warn "permission not defined, skipped: ${perm}"
@@ -655,8 +674,8 @@ add_german_translations() {
   find "${WISSKI_MODULE_DIR}" -name '*.de.po' -type f -print0 | while IFS= read -r -d '' po; do
     drush locale:import de "${po}" --type=not-customized --override=all -y
   done
-  step "RECREATE WISSKI MAIN MENU."
-  drush wisski-core:recreate-menus
+  # recreate-menus would overwrite recipe views; syncAll only adds missing items.
+  sync_wisski_bundle_menus
   ok "TRANSLATIONS UPDATED."
 }
 
@@ -691,6 +710,35 @@ configure_dlf_3d_viewer() {
   ok "DLF AIM 3D VIEWER SETTINGS SET."
 }
 
+# Sync WissKI bundle menus without overwriting recipe views (unlike recreate-menus).
+sync_wisski_bundle_menus() {
+  step "SYNC WISSKI BUNDLE MENUS."
+  drush php:eval '\Drupal::service(\Drupal\wisski_core\Services\BundleMenu\BundleMenuInterface::class)->syncAll();'
+  ok "WISSKI BUNDLE MENUS SYNCED."
+}
+
+# Optional recipe starter content (Welcome page + main menu). The recipe ships
+# it under content/ but does not import it; Docker bootstrap applies it here.
+# See wisski_default_data_model README (Optional: start page and main menu).
+import_default_data_model_starter_content() {
+  local content_dir="/opt/drupal/recipes/wisski_default_data_model/content"
+  local content_zip="${content_dir}/content.zip"
+
+  step "IMPORT DEFAULT DATA MODEL STARTER CONTENT."
+  if [ ! -d "${content_dir}" ] && [ ! -f "${content_zip}" ]; then
+    warn "No starter content in the recipe package; skipping front page import."
+    return 0
+  fi
+  drush config:set single_content_sync.settings site_uuid_check 0 -y >/dev/null
+  if [ -f "${content_zip}" ]; then
+    drush content:import "${content_zip}"
+  else
+    drush content:import "${content_dir}"
+  fi
+  drush config:set system.site page.front /wisski_home -y >/dev/null
+  ok "STARTER CONTENT IMPORTED (front page /wisski_home)."
+}
+
 # Everything that needs the triplestore and the WissKI default data model.
 install_default_data_model() {
   step "INSTALL DEFAULT TRIPLESTORE ADAPTER."
@@ -707,6 +755,8 @@ install_default_data_model() {
   drush recipe ../recipes/wisski_default_data_model
   ok "WISSKI DEFAULT DATA MODEL RECIPE APPLIED."
 
+  sync_wisski_bundle_menus
+  import_default_data_model_starter_content
   add_german_translations
   disable_wisski_main_menu_links
   configure_dlf_3d_viewer
@@ -810,6 +860,8 @@ install_site() {
   # After the recipes, when IMCE may be installed.
   set_imce_profiles
 
+  prefer_navigation_over_toolbar
+
   # The settings.docker.php include is already in place; the module is not.
   step "CONFIGURING REDIS INTEGRATION."
   drush en redis -y >/dev/null
@@ -853,6 +905,7 @@ update_site_if_package_set_changed() {
 refresh_installed_site() {
   ensure_default_triplestore || exit 1
   write_docker_settings
+  prefer_navigation_over_toolbar
   bash /usr/local/bin/set-permissions.sh
 }
 
