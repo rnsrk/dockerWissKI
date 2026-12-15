@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased](https://github.com/rnsrk/dockerWissKI/compare/7.1.0...HEAD)
+## [Unreleased](https://github.com/rnsrk/dockerWissKI/compare/7.1.1...HEAD)
+
+## [7.1.1](https://github.com/rnsrk/dockerWissKI/compare/7.1.0...7.1.1) - 2026-12-15
 
 ### Fixed
 - Claude Code can save `~/.claude/settings.json` inside the container (model changes no longer fail with EROFS). The optional bind from `.container-dev/claude/settings.json` is read-write; rules, skills, and agents stay read-only. Drop `:ro` on that mount in an existing `docker-compose.override.yml`, then `docker compose up -d drupal`. The entrypoint now `chown`s `settings.json`; that part needs a rebuilt or pulled image.
@@ -333,7 +335,8 @@ The merge of the `tuned` branch represents a comprehensive performance optimizat
 - **Caching improvements** via Redis and Varnish
 - **Production-ready** configuration for high-traffic Drupal/WissKI installations
 
-[unreleased]: https://github.com/rnsrk/dockerWissKI/compare/7.1.0...HEAD
+[unreleased]: https://github.com/rnsrk/dockerWissKI/compare/7.1.1...HEAD
+[7.1.1]: https://github.com/rnsrk/dockerWissKI/compare/7.1.0...7.1.1
 [7.1.0]: https://github.com/rnsrk/dockerWissKI/compare/7.0.0...7.1.0
 [7.0.0]: https://github.com/rnsrk/dockerWissKI/compare/6.1.0...7.0.0
 [6.1.0]: https://github.com/rnsrk/dockerWissKI/compare/6.0.1...6.1.0
