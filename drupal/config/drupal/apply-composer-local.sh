@@ -50,6 +50,114 @@ write_stamp() {
   printf '%s\n' "${wanted}" > "${STAMP_FILE}"
 }
 
+# Newest stable x.y.z on Packagist for one minor (11.4.14, not 11.4.x-dev).
+latest_stable_release() {
+  local name="$1" major="$2" minor="$3"
+  curl -fsSL "https://repo.packagist.org/p2/${name}.json" | php -r '
+    $payload = json_decode(stream_get_contents(STDIN), true);
+    $name = $argv[1];
+    $pattern = "/^" . preg_quote($argv[2] . "." . $argv[3], "/") . "\\.\\d+$/";
+    $best = "";
+    foreach ($payload["packages"][$name] ?? [] as $package) {
+      $version = $package["version"] ?? "";
+      if (!preg_match($pattern, $version)) {
+        continue;
+      }
+      if ($best === "" || version_compare($version, $best, ">")) {
+        $best = $version;
+      }
+    }
+    if ($best === "") {
+      fwrite(STDERR, "No stable release found for ${name}\n");
+      exit(1);
+    }
+    echo $best;
+  ' "${name}" "${major}" "${minor}"
+}
+
+locked_package_version() {
+  php -r '
+    $lock = json_decode((string) file_get_contents($argv[1]), true);
+    $name = $argv[2];
+    foreach ([...($lock["packages"] ?? []), ...($lock["packages-dev"] ?? [])] as $package) {
+      if (($package["name"] ?? "") === $name) {
+        echo $package["version"];
+        exit(0);
+      }
+    }
+    exit(1);
+  ' "${ROOT}/composer.lock" "$1"
+}
+
+composer_json_has() {
+  php -r '
+    $json = json_decode((string) file_get_contents($argv[1]), true);
+    $section = $argv[2];
+    $name = $argv[3];
+    exit(isset($json[$section][$name]) ? 0 : 1);
+  ' "${ROOT}/composer.json" "$1" "$2"
+}
+
+# Composer 2.11 drops locked releases that have a security advisory, so
+# `composer require` of site extras cannot see the image pin (Drupal 11.4.11
+# and masterminds/html5). Move the core metapackages to the newest stable
+# release on the same minor. core-dev is updated on its own and without
+# --with-dependencies: that flag also updates composer/composer, and the
+# vendor binary then deletes itself mid-run.
+bump_core_for_advisories() {
+  local locked major minor latest pkg args=()
+
+  if ! locked="$(locked_package_version drupal/core)"; then
+    echo "No drupal/core in the lock; skipping the security bump."
+    return 0
+  fi
+  if [[ ! "${locked}" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
+    echo "drupal/core ${locked} is not a stable release; skipping the security bump."
+    return 0
+  fi
+  major="${BASH_REMATCH[1]}"
+  minor="${BASH_REMATCH[2]}"
+
+  if ! latest="$(latest_stable_release drupal/core-recommended "${major}" "${minor}")"; then
+    echo "Could not look up drupal/core-recommended ${major}.${minor}; keeping ${locked}."
+    return 0
+  fi
+  if ! php -r 'exit(version_compare($argv[1], $argv[2], ">") ? 0 : 1);' "${latest}" "${locked}"; then
+    echo "drupal/core ${locked} is current for ${major}.${minor}."
+    return 0
+  fi
+
+  echo "Updating Drupal core ${locked} -> ${latest} so Composer can apply site packages."
+  for pkg in drupal/core-recommended drupal/core-composer-scaffold drupal/core-project-message; do
+    if composer_json_has require "${pkg}"; then
+      args+=("${pkg}:${latest}")
+    fi
+  done
+  if [ "${#args[@]}" -gt 0 ]; then
+    composer update --prefer-stable --no-interaction --no-progress --with-dependencies "${args[@]}"
+  fi
+
+  if composer_json_has require-dev drupal/core-dev; then
+    php -r '
+      $json = json_decode((string) file_get_contents($argv[1]), true);
+      $json["require-dev"]["drupal/core-dev"] = $argv[2];
+      file_put_contents(
+        $argv[1],
+        json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n"
+      );
+    ' "${ROOT}/composer.json" "${latest}"
+    composer update --prefer-stable --no-interaction --no-progress "drupal/core-dev:${latest}"
+  fi
+
+  if [ -f "${ROOT}/web/sites/default/settings.php" ] && [ -x "${ROOT}/vendor/bin/drush" ]; then
+    echo "Running database updates for Drupal core ${latest}."
+    "${ROOT}/vendor/bin/drush" updatedb -y
+    "${ROOT}/vendor/bin/drush" cr
+  fi
+}
+
+bump_core_for_advisories
+
 if [ ! -f "${LOCAL_JSON}" ]; then
   echo "No composer.local.json; using image packages only."
   write_stamp

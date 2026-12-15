@@ -4,6 +4,7 @@
 
 ### Fixed
 - Claude Code can save `~/.claude/settings.json` inside the container (model changes no longer fail with EROFS). The optional bind from `.container-dev/claude/settings.json` is read-write; rules, skills, and agents stay read-only. Drop `:ro` on that mount in an existing `docker-compose.override.yml`, then `docker compose up -d drupal`. The entrypoint now `chown`s `settings.json`; that part needs a rebuilt or pulled image.
+- Recreating Drupal no longer exits when Composer 2.11 refuses site extras because the image pin (Drupal 11.4.11, and `masterminds/html5`) is covered by a security advisory. Boot moves the core metapackages to the newest stable release on the same minor and runs `drush updatedb` (11.4.11 becomes 11.4.14). Needs the new `apply-composer-local.sh`: rebuild or pull the image and recreate Drupal.
 
 ## [7.1.0](https://github.com/rnsrk/dockerWissKI/compare/7.0.0...7.1.0) - 2026-12-01
 
