@@ -9,7 +9,7 @@
 # fallback when that variable is unset. Changing the project name creates
 # new empty volumes; rename or copy the old ones if you need the data.
 
-name: dockerwisski
+name: wddm-dev
 
 include:
   - path: opengdb/docker-compose.yml
