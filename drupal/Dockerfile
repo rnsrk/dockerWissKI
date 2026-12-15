@@ -278,15 +278,66 @@ RUN set -eux; \
     export COMPOSER_EXIT_ON_PATCH_FAILURE=1; \
     cd /opt/drupal; \
     php /tmp/list-wisski-require-dev.php web/modules/contrib/wisski/composer.json composer.json > /tmp/wisski-require-dev.txt; \
+    # The 4.x manifest allows ^11.4.12, so a fresh update floats to 11.5+.
+    # core-dev 11.5 needs drupal/coder ^9; WissKI still lists ^8.3 in
+    # require-dev. Raise coder for the site vendor only (the module constraint
+    # stays). Pin the newest stable 11.5 release — not 11.5.x-dev and not 12
+    # (WissKI declares core_version_requirement <12).
+    curl -fsSL https://repo.packagist.org/p2/drupal/core-recommended.json \
+      | php -r 'echo (function () { \
+        $payload = json_decode(stream_get_contents(STDIN), true); \
+        $best = ""; \
+        foreach ($payload["packages"]["drupal/core-recommended"] ?? [] as $package) { \
+          $version = $package["version"] ?? ""; \
+          if (!preg_match("/^11\\.5\\.\\d+$/", $version)) continue; \
+          if ($best === "" || version_compare($version, $best, ">")) $best = $version; \
+        } \
+        if ($best === "") exit(1); \
+        echo $best; \
+      })();' > /tmp/core-stable.txt; \
+    php -r ' \
+      $json = json_decode((string) file_get_contents("composer.json"), true); \
+      $stable = trim((string) file_get_contents("/tmp/core-stable.txt")); \
+      foreach ($json["require"] ?? [] as $name => $constraint) { \
+        if (preg_match("/^drupal\\/core-/", $name) && preg_match("/\\^11\\./", $constraint)) { \
+          echo $name, ":", $stable, "\n"; \
+        } \
+      } \
+    ' > /tmp/core-line.txt; \
+    if [ -s /tmp/core-line.txt ]; then \
+    set --; \
+    while IFS= read -r spec || [ -n "$spec" ]; do \
+    [ -n "$spec" ] || continue; \
+    set -- "$@" "$spec"; \
+    done < /tmp/core-line.txt; \
+    composer require --no-update --no-interaction --no-progress "$@"; \
+    coreDevConstraint="${1#*:}"; \
+    else \
     coreVersion="$(composer show drupal/core --format=json | php -r 'echo json_decode(stream_get_contents(STDIN), true)["versions"][0] ?? "";')"; \
     test -n "${coreVersion}"; \
-    set -- "drupal/core-dev:${coreVersion}"; \
+    coreDevConstraint="${coreVersion}"; \
+    fi; \
+    rm -f /tmp/core-line.txt /tmp/core-stable.txt; \
+    # core-dev 11.5+ pulls coder ^9; keep WissKI's other require-dev as listed.
+    php -r ' \
+      $lines = file($argv[1], FILE_IGNORE_NEW_LINES); \
+      $out = []; \
+      foreach ($lines as $line) { \
+        if (str_starts_with($line, "drupal/coder:")) { \
+          $out[] = "drupal/coder:^9.0"; \
+          continue; \
+        } \
+        $out[] = $line; \
+      } \
+      file_put_contents($argv[1], implode(PHP_EOL, $out) . (count($out) ? PHP_EOL : "")); \
+    ' /tmp/wisski-require-dev.txt; \
+    set -- "drupal/core-dev:${coreDevConstraint}"; \
     while IFS= read -r pkg || [ -n "$pkg" ]; do \
     [ -n "$pkg" ] || continue; \
     set -- "$@" "$pkg"; \
     done < /tmp/wisski-require-dev.txt; \
     composer require --dev --no-update --no-interaction --no-progress "$@"; \
-    composer update --with-all-dependencies --no-interaction --no-progress; \
+    composer update --with-all-dependencies --prefer-stable --no-interaction --no-progress; \
     cp composer.json .wisski-composer.json; \
     cp composer.lock .wisski-composer.lock; \
     rm -f /tmp/list-wisski-require-dev.php /tmp/wisski-require-dev.txt; \
