@@ -631,6 +631,17 @@ WISSKI_USER_PERMISSIONS=(
   'wisski_adapter_sparql11_pb.query'
 )
 
+# Drupal 11.5 standard installs default_admin for both themes. That theme's
+# dark mode breaks WissKI field groups / IEF (white fieldsets, low contrast).
+# Match the established stack: Claro admin, Olivero front.
+ensure_classic_themes() {
+  step "SET CLARO ADMIN AND OLIVERO DEFAULT THEMES."
+  drush theme:enable claro olivero -y >/dev/null
+  drush config:set system.theme admin claro -y >/dev/null
+  drush config:set system.theme default olivero -y >/dev/null
+  ok "THEMES SET (admin=claro, default=olivero)."
+}
+
 # Core Navigation replaces Toolbar. Keep Toolbar uninstalled when Navigation
 # is available so the status report stops warning about both being enabled.
 prefer_navigation_over_toolbar() {
@@ -861,6 +872,7 @@ install_site() {
   set_imce_profiles
 
   prefer_navigation_over_toolbar
+  ensure_classic_themes
 
   # The settings.docker.php include is already in place; the module is not.
   step "CONFIGURING REDIS INTEGRATION."
@@ -906,6 +918,7 @@ refresh_installed_site() {
   ensure_default_triplestore || exit 1
   write_docker_settings
   prefer_navigation_over_toolbar
+  ensure_classic_themes
   bash /usr/local/bin/set-permissions.sh
 }
 
