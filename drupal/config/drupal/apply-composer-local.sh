@@ -17,6 +17,12 @@ BAKED_LOCK="${ROOT}/.wisski-composer.lock"
 
 cd "${ROOT}"
 
+# vendor/bin comes first in PATH, but an update can replace vendor's Composer
+# while it runs. The image's own Composer is not affected.
+composer() {
+  /usr/bin/composer "$@"
+}
+
 if [ ! -f "${BAKED_JSON}" ]; then
   echo "Baked composer.json missing; skipping extra packages."
   exit 0
@@ -98,12 +104,25 @@ composer_json_has() {
   ' "${ROOT}/composer.json" "$1" "$2"
 }
 
+set_constraint() {
+  php -r '
+    [, $file, $section, $name, $constraint] = $argv;
+    $json = json_decode((string) file_get_contents($file), true);
+    $json[$section][$name] = $constraint;
+    file_put_contents(
+      $file,
+      json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n"
+    );
+  ' "${ROOT}/composer.json" "$1" "$2" "$3"
+}
+
 # Composer 2.11 drops locked releases that have a security advisory, so
 # `composer require` of site extras cannot see the image pin (Drupal 11.4.11
 # and masterminds/html5). Move the core metapackages to the newest stable
-# release on the same minor. core-dev is updated on its own and without
-# --with-dependencies: that flag also updates composer/composer, and the
-# vendor binary then deletes itself mid-run.
+# release on the same minor. The manifest may pin them exactly (11.5.0), and
+# `composer update name:version` only accepts a subset of that constraint, so
+# composer.json is changed first. core-dev needs --with-dependencies too: a
+# patch release can require newer Symfony test packages than the lock has.
 bump_core_for_advisories() {
   local locked major minor latest pkg args=()
 
@@ -130,7 +149,8 @@ bump_core_for_advisories() {
   echo "Updating Drupal core ${locked} -> ${latest} so Composer can apply site packages."
   for pkg in drupal/core-recommended drupal/core-composer-scaffold drupal/core-project-message; do
     if composer_json_has require "${pkg}"; then
-      args+=("${pkg}:${latest}")
+      set_constraint require "${pkg}" "${latest}"
+      args+=("${pkg}")
     fi
   done
   if [ "${#args[@]}" -gt 0 ]; then
@@ -138,15 +158,8 @@ bump_core_for_advisories() {
   fi
 
   if composer_json_has require-dev drupal/core-dev; then
-    php -r '
-      $json = json_decode((string) file_get_contents($argv[1]), true);
-      $json["require-dev"]["drupal/core-dev"] = $argv[2];
-      file_put_contents(
-        $argv[1],
-        json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n"
-      );
-    ' "${ROOT}/composer.json" "${latest}"
-    composer update --prefer-stable --no-interaction --no-progress "drupal/core-dev:${latest}"
+    set_constraint require-dev drupal/core-dev "${latest}"
+    composer update --prefer-stable --no-interaction --no-progress --with-dependencies drupal/core-dev
   fi
 
   if [ -f "${ROOT}/web/sites/default/settings.php" ] && [ -x "${ROOT}/vendor/bin/drush" ]; then
