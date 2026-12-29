@@ -3,6 +3,7 @@
 ## [Unreleased](https://github.com/rnsrk/dockerWissKI/compare/7.1.1...HEAD)
 
 ### Fixed
+- Slow SPARQL queries and updates no longer fail with HTTP 500 after 5 seconds: the presets now set `RDF4J_TIMEOUT=120`, the time authproxy waits for RDF4J. In an existing `.env`, set `RDF4J_TIMEOUT=120`, then `docker compose up -d authproxy`.
 - Recreating Drupal no longer crash-loops with `The temporary constraint "11.5.1" for "drupal/core-recommended" must be a subset of the constraint in your composer.json (11.5.0)` when a newer Drupal patch release exists than the one the image pins. Boot now raises the pins in `composer.json` first and updates `drupal/core-dev` together with its test packages. Needs the new `apply-composer-local.sh`: rebuild or pull the image and recreate Drupal.
 
 ## [7.1.1](https://github.com/rnsrk/dockerWissKI/compare/7.1.0...7.1.1) - 2026-12-15
